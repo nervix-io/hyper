@@ -125,6 +125,43 @@ async fn h2_data_frame_budget_closes_connection_on_small_frames() {
     .expect("data frame budget test timed out");
 }
 
+#[tokio::test]
+async fn h2_max_empty_data_frames_closes_connection() {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let (client_io, server_io) = tokio::io::duplex(65_536);
+        let (body_tx, _body_rx) = tokio::sync::mpsc::channel(1);
+        let service = service_fn(move |req: Request<IncomingBody>| {
+            body_tx.try_send(req.into_body()).unwrap();
+            future::ready(Ok::<_, hyper::Error>(Response::new(Empty::<Bytes>::new())))
+        });
+        let server = tokio::spawn(
+            http2::Builder::new(TokioExecutor)
+                .max_empty_data_frames(3)
+                .serve_connection(TokioIo::new(server_io), service),
+        );
+
+        let (mut client, connection) = h2::client::handshake(client_io).await.unwrap();
+        let connection = tokio::spawn(connection);
+        let (_response, mut stream) = client
+            .send_request(Request::post("https://localhost/").body(()).unwrap(), false)
+            .unwrap();
+        // The stream's allowance, then the configured 3, then one more.
+        for _ in 0..5 {
+            stream.send_data(Bytes::new(), false).unwrap();
+        }
+
+        let err = server.await.unwrap().unwrap_err();
+        let source = std::error::Error::source(&err).unwrap();
+        assert_eq!(
+            source.downcast_ref::<h2::Error>().unwrap().reason(),
+            Some(h2::Reason::ENHANCE_YOUR_CALM)
+        );
+        connection.abort();
+    })
+    .await
+    .expect("empty data frame limit test timed out");
+}
+
 #[test]
 fn get_should_ignore_body() {
     let server = serve();

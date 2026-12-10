@@ -3064,6 +3064,44 @@ mod conn {
     }
 
     #[tokio::test]
+    async fn h2_max_empty_data_frames_closes_connection() {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let (client_io, server_io) = tokio::io::duplex(65_536);
+            let server = tokio::spawn(async move {
+                let mut h2 = h2::server::handshake(server_io).await.unwrap();
+                let (_request, mut respond) = h2.accept().await.unwrap().unwrap();
+                let mut stream = respond.send_response(Response::new(()), false).unwrap();
+                // The stream's allowance, then the configured 3, then one more.
+                for _ in 0..5 {
+                    stream.send_data(Bytes::new(), false).unwrap();
+                }
+                let _ = poll_fn(|cx| h2.poll_closed(cx)).await;
+                stream
+            });
+            let (mut client, connection) = conn::http2::Builder::new(TokioExecutor)
+                .max_empty_data_frames(3)
+                .handshake(TokioIo::new(client_io))
+                .await
+                .unwrap();
+            let connection = tokio::spawn(connection);
+            let request = Request::get("https://localhost/")
+                .body(Empty::<Bytes>::new())
+                .unwrap();
+            let _body = client.send_request(request).await.unwrap().into_body();
+
+            let err = connection.await.unwrap().unwrap_err();
+            let source = err.source().unwrap();
+            assert_eq!(
+                source.downcast_ref::<h2::Error>().unwrap().reason(),
+                Some(h2::Reason::ENHANCE_YOUR_CALM)
+            );
+            server.abort();
+        })
+        .await
+        .expect("empty data frame limit test timed out");
+    }
+
+    #[tokio::test]
     async fn h2_response_body_reset_without_end_stream() {
         tokio::time::timeout(Duration::from_secs(5), async {
             for content_length in [None, Some("10"), Some("3")] {
