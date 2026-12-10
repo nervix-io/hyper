@@ -57,6 +57,8 @@ pub(crate) struct Config {
     pub(crate) max_header_list_size: u32,
     pub(crate) date_header: bool,
     pub(crate) data_frame_budget: Option<usize>,
+    pub(crate) max_concurrent_reset_streams: Option<usize>,
+    pub(crate) reset_stream_duration: Option<Duration>,
 }
 
 impl Default for Config {
@@ -77,6 +79,8 @@ impl Default for Config {
             max_header_list_size: DEFAULT_SETTINGS_MAX_HEADER_LIST_SIZE,
             date_header: true,
             data_frame_budget: None,
+            max_concurrent_reset_streams: None,
+            reset_stream_duration: None,
         }
     }
 }
@@ -153,6 +157,12 @@ where
         }
         if let Some(budget) = config.data_frame_budget {
             builder.data_frame_budget(budget);
+        }
+        if let Some(max) = config.max_concurrent_reset_streams {
+            builder.max_concurrent_reset_streams(max);
+        }
+        if let Some(dur) = config.reset_stream_duration {
+            builder.reset_stream_duration(dur);
         }
         if config.enable_connect_protocol {
             builder.enable_connect_protocol();
