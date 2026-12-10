@@ -56,6 +56,7 @@ pub(crate) struct Config {
     pub(crate) header_table_size: Option<u32>,
     pub(crate) max_header_list_size: u32,
     pub(crate) date_header: bool,
+    pub(crate) data_frame_budget: Option<usize>,
 }
 
 impl Default for Config {
@@ -75,6 +76,7 @@ impl Default for Config {
             max_send_buffer_size: DEFAULT_MAX_SEND_BUF_SIZE,
             max_header_list_size: DEFAULT_SETTINGS_MAX_HEADER_LIST_SIZE,
             date_header: true,
+            data_frame_budget: None,
         }
     }
 }
@@ -148,6 +150,9 @@ where
         }
         if let Some(size) = config.header_table_size {
             builder.header_table_size(size);
+        }
+        if let Some(budget) = config.data_frame_budget {
+            builder.data_frame_budget(budget);
         }
         if config.enable_connect_protocol {
             builder.enable_connect_protocol();
