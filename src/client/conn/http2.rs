@@ -529,6 +529,28 @@ where
         self
     }
 
+    /// Sets the connection-level budget for the memory overhead of received
+    /// small DATA frames.
+    ///
+    /// Flow control counts DATA payload bytes, but not the memory each
+    /// buffered frame costs beyond them. Small frames consume this budget until
+    /// the body reading them consumes them, and sufficiently large frames
+    /// restore it. When it is exhausted, the connection is closed with
+    /// `ENHANCE_YOUR_CALM`.
+    ///
+    /// Passing `None` leaves the budget to the `h2` crate, which currently
+    /// derives it from the connection window: half of it, at least 25,600
+    /// bytes.
+    ///
+    /// See the documentation of [`h2::client::Builder::data_frame_budget`] for more
+    /// details.
+    ///
+    /// [`h2::client::Builder::data_frame_budget`]: https://docs.rs/h2/client/struct.Builder.html#method.data_frame_budget
+    pub fn data_frame_budget(&mut self, budget: impl Into<Option<usize>>) -> &mut Self {
+        self.h2_builder.data_frame_budget = budget.into();
+        self
+    }
+
     /// Sets the duration to remember locally reset streams.
     ///
     /// When a stream is explicitly reset by either the client or the server,

@@ -87,6 +87,44 @@ async fn h2_request_body_reset_without_end_stream() {
     .expect("request body reset test timed out");
 }
 
+#[tokio::test]
+async fn h2_data_frame_budget_closes_connection_on_small_frames() {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let (client_io, server_io) = tokio::io::duplex(65_536);
+        // The service keeps the body unread, so its frames stay charged.
+        let (body_tx, _body_rx) = tokio::sync::mpsc::channel(1);
+        let service = service_fn(move |req: Request<IncomingBody>| {
+            body_tx.try_send(req.into_body()).unwrap();
+            future::ready(Ok::<_, hyper::Error>(Response::new(Empty::<Bytes>::new())))
+        });
+        let server = tokio::spawn(
+            http2::Builder::new(TokioExecutor)
+                .data_frame_budget(512)
+                .serve_connection(TokioIo::new(server_io), service),
+        );
+
+        let (mut client, connection) = h2::client::handshake(client_io).await.unwrap();
+        let connection = tokio::spawn(connection);
+        let (_response, mut stream) = client
+            .send_request(Request::post("https://localhost/").body(()).unwrap(), false)
+            .unwrap();
+        // Each one-byte frame is charged 255 bytes of the 512-byte budget.
+        for _ in 0..3 {
+            stream.send_data(Bytes::from_static(b"a"), false).unwrap();
+        }
+
+        let err = server.await.unwrap().unwrap_err();
+        let source = std::error::Error::source(&err).unwrap();
+        assert_eq!(
+            source.downcast_ref::<h2::Error>().unwrap().reason(),
+            Some(h2::Reason::ENHANCE_YOUR_CALM)
+        );
+        connection.abort();
+    })
+    .await
+    .expect("data frame budget test timed out");
+}
+
 #[test]
 fn get_should_ignore_body() {
     let server = serve();
