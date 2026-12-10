@@ -341,6 +341,24 @@ impl<E> Builder<E> {
         self
     }
 
+    /// Sets the maximum number of empty DATA frames without `END_STREAM` the
+    /// peer may send over the lifetime of the connection.
+    ///
+    /// Each stream may receive one such frame after nonempty DATA without it
+    /// counting; every other one counts toward this limit. When the limit is
+    /// exceeded, the connection is closed with `ENHANCE_YOUR_CALM`.
+    ///
+    /// Passing `None` leaves the limit to the `h2` crate, currently 100.
+    ///
+    /// See the documentation of [`h2::server::Builder::max_empty_data_frames`] for more
+    /// details.
+    ///
+    /// [`h2::server::Builder::max_empty_data_frames`]: https://docs.rs/h2/server/struct.Builder.html#method.max_empty_data_frames
+    pub fn max_empty_data_frames(&mut self, max: impl Into<Option<usize>>) -> &mut Self {
+        self.h2_builder.max_empty_data_frames = max.into();
+        self
+    }
+
     /// Sets the max size of received header frames.
     ///
     /// Default is currently 16KB, but can change.

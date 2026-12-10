@@ -59,6 +59,7 @@ pub(crate) struct Config {
     pub(crate) data_frame_budget: Option<usize>,
     pub(crate) max_concurrent_reset_streams: Option<usize>,
     pub(crate) reset_stream_duration: Option<Duration>,
+    pub(crate) max_empty_data_frames: Option<usize>,
 }
 
 impl Default for Config {
@@ -81,6 +82,7 @@ impl Default for Config {
             data_frame_budget: None,
             max_concurrent_reset_streams: None,
             reset_stream_duration: None,
+            max_empty_data_frames: None,
         }
     }
 }
@@ -163,6 +165,9 @@ where
         }
         if let Some(dur) = config.reset_stream_duration {
             builder.reset_stream_duration(dur);
+        }
+        if let Some(max) = config.max_empty_data_frames {
+            builder.max_empty_data_frames(max);
         }
         if config.enable_connect_protocol {
             builder.enable_connect_protocol();

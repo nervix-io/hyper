@@ -79,6 +79,7 @@ pub(crate) struct Config {
     pub(crate) max_concurrent_streams: Option<u32>,
     pub(crate) reset_stream_duration: Option<Duration>,
     pub(crate) data_frame_budget: Option<usize>,
+    pub(crate) max_empty_data_frames: Option<usize>,
 }
 
 impl Default for Config {
@@ -101,6 +102,7 @@ impl Default for Config {
             max_concurrent_streams: None,
             reset_stream_duration: None,
             data_frame_budget: None,
+            max_empty_data_frames: None,
         }
     }
 }
@@ -135,6 +137,9 @@ fn new_builder(config: &Config) -> Builder {
     }
     if let Some(budget) = config.data_frame_budget {
         builder.data_frame_budget(budget);
+    }
+    if let Some(max) = config.max_empty_data_frames {
+        builder.max_empty_data_frames(max);
     }
     builder
 }

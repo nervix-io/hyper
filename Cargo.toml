@@ -348,3 +348,7 @@ required-features = ["full"]
 name = "h1_ready_in_flight"
 path = "tests/h1_ready_in_flight.rs"
 required-features = ["full"]
+
+[patch.crates-io]
+# max_empty_data_frames on h2's builders, from the nervix-io/h2 integration branch.
+h2 = { git = "https://github.com/nervix-io/h2.git", rev = "4c8ed4cc9bf514554fac95831c2e1f7683628c81" }
